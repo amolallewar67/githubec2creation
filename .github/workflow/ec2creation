@@ -13,11 +13,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Step 1: Checkout repository
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Step 2: Configure AWS credentials
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -25,26 +23,32 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      # Step 3: Install Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
 
-      # Step 4: Initialize Terraform
       - name: Terraform Init
-        run: terraform init
+        run: terraform init -input=false
 
-      # Step 5: Validate Terraform
+      - name: Terraform Format
+        run: terraform fmt -check
+
       - name: Terraform Validate
         run: terraform validate
 
-      # Step 6: Terraform Plan
       - name: Terraform Plan
-        run: terraform plan -out=tfplan
+        run: terraform plan -input=false -no-color -out=tfplan
 
-      # Step 7: Create EC2 Instance
       - name: Terraform Apply
-        run: terraform apply -auto-approve tfplan
+        run: terraform apply -input=false -auto-approve tfplan
 
-      # Step 8: Display EC2 Details
       - name: Terraform Output
+        if: success()
         run: terraform output
+
+      - name: Debug Terraform Failure
+        if: failure()
+        run: |
+          echo "Terraform deployment failed."
+          echo "Check the error in the previous workflow step."
