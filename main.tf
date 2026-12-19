@@ -28,7 +28,7 @@ resource "aws_instance" "my_ec2" {
   instance_type = "c7i-flex.large"
 
   tags = {
-    Name        = "My-First-EC2"
+    Name        = "My-ec2"
     Environment = "Dev"
     ManagedBy   = "Terraform"
   }
