@@ -1,39 +1,70 @@
 
-provider "aws" {
-  region = "us-east-1"
-}
+name: Terraform EC2 Creation
 
-data "aws_ami" "ubuntu" {
-  most_recent = true
-  owners      = ["099720109477"]
+on:
+  workflow_dispatch:
 
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"]
-  }
+permissions:
+  id-token: write
+  contents: read
 
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
-  }
+env:
+  AWS_REGION: us-east-1
 
-  filter {
-    name   = "architecture"
-    values = ["x86_64"]
-  }
-}
+jobs:
+  terraform-plan:
+    runs-on: ubuntu-latest
 
-resource "aws_instance" "my_ec2" {
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = "c7i-flex.large"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-  tags = {
-    Name        = "My-ec2"
-    Environment = "Dev"
-    ManagedBy   = "Terraform"
-  }
-}
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::929151342434:role/oidc
+          aws-region: us-east-1
 
-output "ec2_public_ip" {
-  value = aws_instance.my_ec2.public_ip
-}
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: tfplan
+
+  terraform-apply:
+    needs: terraform-plan
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::929151342434:role/oidc
+          aws-region: us-east-1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
